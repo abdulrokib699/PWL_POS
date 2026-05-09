@@ -9,7 +9,10 @@ use App\Http\Controllers\SupplierController;
 use App\Http\Controllers\BarangController;
 
 // Halaman home
-Route::get('/', [WelcomeController::class, 'index']);
+Route::get('/', function () {
+    $activeMenu = 'home';
+    return view('home', compact('activeMenu'));
+});
 
 // Route untuk User
 Route::prefix('user')->group(function () {

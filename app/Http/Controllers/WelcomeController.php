@@ -9,6 +9,6 @@ class WelcomeController extends Controller
     public function index()
     {
         $activeMenu = 'home';
-        return view('welcome', compact('activeMenu'));
+        return view('home', compact('activeMenu'));
     }
 }
