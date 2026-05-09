@@ -2,107 +2,129 @@
 
 namespace App\Http\Controllers;
 
-use Illuminate\Http\Request;
-use App\Models\UserModel;
 use App\Models\LevelModel;
+use App\Models\UserModel;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
+use Yajra\DataTables\Facades\DataTables;
 
 class UserController extends Controller
 {
     public function index()
     {
-        $users = UserModel::all();
-        return view('user', ['users' => $users]);
+        $breadcrumb = (object) ['title' => 'Daftar User', 'list' => ['Home', 'User']];
+        $page = (object) ['title' => 'Daftar user yang terdaftar dalam sistem'];
+        $activeMenu = 'user';
+        $levels = LevelModel::all();
+
+        return view('user.index', compact('breadcrumb', 'page', 'activeMenu', 'levels'));
     }
 
-    public function show(int $id)
+    public function list(Request $request)
     {
-        $user = UserModel::findOrFail($id);
-        return view('user_detail', ['user' => $user]);
+        $users = UserModel::select('user_id', 'username', 'nama', 'level_id')
+                    ->with('level');
+
+        if ($request->level_id) {
+            $users->where('level_id', $request->level_id);
+        }
+
+        return DataTables::of($users)
+            ->addIndexColumn()
+            ->addColumn('aksi', function ($user) {
+                $btn = '<a href="'.url('/user/'.$user->user_id).'" class="btn btn-info btn-sm">Detail</a> ';
+                $btn .= '<a href="'.url('/user/'.$user->user_id.'/edit').'" class="btn btn-warning btn-sm">Edit</a> ';
+                $btn .= '<form class="d-inline" method="POST" action="'.url('/user/'.$user->user_id).'">'
+                        . csrf_field() . method_field('DELETE')
+                        . '<button type="submit" class="btn btn-danger btn-sm" onclick="return confirm(\'Yakin hapus?\')">Hapus</button></form>';
+                return $btn;
+            })
+            ->rawColumns(['aksi'])
+            ->make(true);
     }
 
-    public function aggregate()
+    public function create()
     {
-        $count = UserModel::count();
-        $maxId = UserModel::max('user_id');
-        $sumLevel = UserModel::sum('level_id');
-        return "Jumlah user: $count, Max ID: $maxId, Total level_id: $sumLevel";
+        $breadcrumb = (object) ['title' => 'Tambah User', 'list' => ['Home', 'User', 'Tambah']];
+        $page = (object) ['title' => 'Tambah user baru'];
+        $activeMenu = 'user';
+        $levels = LevelModel::all();
+        return view('user.create', compact('breadcrumb', 'page', 'activeMenu', 'levels'));
     }
 
-    public function firstOrCreateExample()
+    public function store(Request $request)
     {
-        $user = UserModel::firstOrCreate(
-            ['username' => 'manager'],
-            ['level_id' => 2, 'nama' => 'Manager Baru', 'password' => Hash::make('123')]
-        );
-        return "User ditemukan/dibuat dengan ID: " . $user->user_id;
-    }
-
-    public function firstOrNewExample()
-    {
-        $user = UserModel::firstOrNew(
-            ['username' => 'staff'],
-            ['level_id' => 3, 'nama' => 'Staf Baru', 'password' => Hash::make('123')]
-        );
-        $user->save();
-        return "User ID: " . $user->user_id . " (disimpan: " . ($user->wasRecentlyCreated ? 'baru' : 'lama') . ")";
-    }
-
-    public function attributeChanges()
-    {
-        $user = UserModel::find(1);
-        $user->nama = 'Nama Baru';
-        
-        $dirty = $user->isDirty();
-        $dirtyNama = $user->isDirty('nama');
-        $cleanUsername = $user->isClean('username');
-        
-        $user->save();
-        $wasChanged = $user->wasChanged();
-        $wasChangedNama = $user->wasChanged('nama');
-        
-        return "isDirty: {$dirty}, isDirty('nama'): {$dirtyNama}, isClean('username'): {$cleanUsername}, wasChanged: {$wasChanged}";
-    }
-
-    public function tambah()
-    {
-        return view('user_tambah');
-    }
-
-    public function tambah_simpan(Request $request)
-    {
-        UserModel::create([
-            'level_id' => $request->level_id,
-            'username' => $request->username,
-            'nama' => $request->nama,
-            'password' => Hash::make($request->password),
+        $request->validate([
+            'username' => 'required|string|min:3|unique:m_user,username',
+            'nama'     => 'required|string|max:100',
+            'password' => 'required|min:5',
+            'level_id' => 'required|integer',
         ]);
-        return redirect('/user');
+
+        UserModel::create([
+            'username' => $request->username,
+            'nama'     => $request->nama,
+            'password' => Hash::make($request->password),
+            'level_id' => $request->level_id,
+        ]);
+
+        return redirect('/user')->with('success', 'Data user berhasil disimpan');
     }
 
-    public function ubah(int $id)
+    public function show($id)
     {
-        $user = UserModel::findOrFail($id);
-        return view('user_ubah', ['user' => $user]);
+        $user = UserModel::with('level')->find($id);
+        if (!$user) {
+            return redirect('/user')->with('error', 'Data tidak ditemukan');
+        }
+        $breadcrumb = (object) ['title' => 'Detail User', 'list' => ['Home', 'User', 'Detail']];
+        $page = (object) ['title' => 'Detail user'];
+        $activeMenu = 'user';
+        return view('user.show', compact('breadcrumb', 'page', 'activeMenu', 'user'));
     }
 
-    public function ubah_simpan(int $id, Request $request)
+    public function edit($id)
     {
-        $user = UserModel::findOrFail($id);
-        $user->level_id = $request->level_id;
+        $user = UserModel::find($id);
+        if (!$user) {
+            return redirect('/user')->with('error', 'Data tidak ditemukan');
+        }
+        $breadcrumb = (object) ['title' => 'Edit User', 'list' => ['Home', 'User', 'Edit']];
+        $page = (object) ['title' => 'Edit user'];
+        $activeMenu = 'user';
+        $levels = LevelModel::all();
+        return view('user.edit', compact('breadcrumb', 'page', 'activeMenu', 'user', 'levels'));
+    }
+
+    public function update(Request $request, $id)
+    {
+        $user = UserModel::find($id);
+        if (!$user) {
+            return redirect('/user')->with('error', 'Data tidak ditemukan');
+        }
+        $request->validate([
+            'username' => 'required|string|min:3|unique:m_user,username,'.$id.',user_id',
+            'nama'     => 'required|string|max:100',
+            'password' => 'nullable|min:5',
+            'level_id' => 'required|integer',
+        ]);
         $user->username = $request->username;
-        $user->nama = $request->nama;
+        $user->nama     = $request->nama;
+        $user->level_id = $request->level_id;
         if ($request->password) {
             $user->password = Hash::make($request->password);
         }
         $user->save();
-        return redirect('/user');
+        return redirect('/user')->with('success', 'Data user berhasil diubah');
     }
 
-    public function hapus(int $id)
+    public function destroy($id)
     {
-        $user = UserModel::findOrFail($id);
-        $user->delete();
-        return redirect('/user');
+        $user = UserModel::find($id);
+        if ($user) {
+            $user->delete();
+            return redirect('/user')->with('success', 'Data user berhasil dihapus');
+        }
+        return redirect('/user')->with('error', 'Data tidak ditemukan');
     }
 }
