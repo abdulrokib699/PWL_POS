@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\LevelModel;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Validator;
 use Yajra\DataTables\Facades\DataTables;
 
 class LevelController extends Controller
@@ -11,24 +12,20 @@ class LevelController extends Controller
     public function index()
     {
         $breadcrumb = (object) ['title' => 'Daftar Level', 'list' => ['Home', 'Level']];
-        $page = (object) ['title' => 'Daftar level yang terdaftar dalam sistem'];
+        $page = (object) ['title' => 'Daftar level yang terdaftar'];
         $activeMenu = 'level';
-
         return view('level.index', compact('breadcrumb', 'page', 'activeMenu'));
     }
 
     public function list(Request $request)
     {
         $levels = LevelModel::select('level_id', 'level_kode', 'level_nama');
-
         return DataTables::of($levels)
             ->addIndexColumn()
             ->addColumn('aksi', function ($level) {
-                $btn = '<a href="'.url('/level/'.$level->level_id).'" class="btn btn-info btn-sm">Detail</a> ';
-                $btn .= '<a href="'.url('/level/'.$level->level_id.'/edit').'" class="btn btn-warning btn-sm">Edit</a> ';
-                $btn .= '<form class="d-inline" method="POST" action="'.url('/level/'.$level->level_id).'">'
-                        . csrf_field() . method_field('DELETE')
-                        . '<button type="submit" class="btn btn-danger btn-sm" onclick="return confirm(\'Yakin hapus?\')">Hapus</button></form>';
+                $btn = '<button onclick="modalAction(\'' . url('/level/' . $level->level_id . '/edit_ajax') . '\')" class="btn btn-warning btn-sm">Edit</button> ';
+                $btn .= '<button onclick="modalAction(\'' . url('/level/' . $level->level_id . '/delete_ajax') . '\')" class="btn btn-danger btn-sm">Hapus</button> ';
+                $btn .= '<a href="' . url('/level/' . $level->level_id) . '" class="btn btn-info btn-sm">Detail</a>';
                 return $btn;
             })
             ->rawColumns(['aksi'])
@@ -37,28 +34,20 @@ class LevelController extends Controller
 
     public function create()
     {
-        $breadcrumb = (object) ['title' => 'Tambah Level', 'list' => ['Home', 'Level', 'Tambah']];
-        $page = (object) ['title' => 'Tambah level baru'];
-        $activeMenu = 'level';
-        return view('level.create', compact('breadcrumb', 'page', 'activeMenu'));
+        // Untuk form biasa (non-AJAX) – bisa dikosongkan jika tidak digunakan
+        return redirect('/level');
     }
 
     public function store(Request $request)
     {
-        $request->validate([
-            'level_kode' => 'required|string|min:2|unique:m_level,level_kode',
-            'level_nama' => 'required|string|max:100',
-        ]);
-
-        LevelModel::create($request->all());
-        return redirect('/level')->with('success', 'Data level berhasil disimpan');
+        // Non-AJAX store
+        return redirect('/level');
     }
 
     public function show($id)
     {
         $level = LevelModel::find($id);
         if (!$level) return redirect('/level')->with('error', 'Data tidak ditemukan');
-
         $breadcrumb = (object) ['title' => 'Detail Level', 'list' => ['Home', 'Level', 'Detail']];
         $page = (object) ['title' => 'Detail level'];
         $activeMenu = 'level';
@@ -67,36 +56,114 @@ class LevelController extends Controller
 
     public function edit($id)
     {
-        $level = LevelModel::find($id);
-        if (!$level) return redirect('/level')->with('error', 'Data tidak ditemukan');
-
-        $breadcrumb = (object) ['title' => 'Edit Level', 'list' => ['Home', 'Level', 'Edit']];
-        $page = (object) ['title' => 'Edit level'];
-        $activeMenu = 'level';
-        return view('level.edit', compact('breadcrumb', 'page', 'activeMenu', 'level'));
+        // Non-AJAX edit
+        return redirect('/level');
     }
 
     public function update(Request $request, $id)
     {
-        $level = LevelModel::find($id);
-        if (!$level) return redirect('/level')->with('error', 'Data tidak ditemukan');
-
-        $request->validate([
-            'level_kode' => 'required|string|min:2|unique:m_level,level_kode,'.$id.',level_id',
-            'level_nama' => 'required|string|max:100',
-        ]);
-
-        $level->update($request->all());
-        return redirect('/level')->with('success', 'Data level berhasil diubah');
+        // Non-AJAX update
+        return redirect('/level');
     }
 
     public function destroy($id)
     {
-        $level = LevelModel::find($id);
-        if ($level) {
-            $level->delete();
-            return redirect('/level')->with('success', 'Data level berhasil dihapus');
+        // Non-AJAX destroy
+        return redirect('/level');
+    }
+
+    // ========== AJAX METHODS ==========
+
+    public function create_ajax()
+    {
+        return view('level.create_ajax');
+    }
+
+    public function store_ajax(Request $request)
+    {
+        if ($request->ajax() || $request->wantsJson()) {
+            $rules = [
+                'level_kode' => 'required|string|min:2|unique:m_level,level_kode',
+                'level_nama' => 'required|string|max:100',
+            ];
+            $validator = Validator::make($request->all(), $rules);
+            if ($validator->fails()) {
+                return response()->json([
+                    'status'   => false,
+                    'message'  => 'Validasi gagal.',
+                    'msgField' => $validator->errors()
+                ]);
+            }
+            LevelModel::create($request->all());
+            return response()->json([
+                'status'  => true,
+                'message' => 'Data level berhasil disimpan'
+            ]);
         }
-        return redirect('/level')->with('error', 'Data tidak ditemukan');
+        return redirect('/level');
+    }
+
+    public function edit_ajax($id)
+    {
+        $level = LevelModel::find($id);
+        return view('level.edit_ajax', compact('level'));
+    }
+
+    public function update_ajax(Request $request, $id)
+    {
+        if ($request->ajax() || $request->wantsJson()) {
+            $rules = [
+                'level_kode' => 'required|string|min:2|unique:m_level,level_kode,' . $id . ',level_id',
+                'level_nama' => 'required|string|max:100',
+            ];
+            $validator = Validator::make($request->all(), $rules);
+            if ($validator->fails()) {
+                return response()->json([
+                    'status'   => false,
+                    'message'  => 'Validasi gagal.',
+                    'msgField' => $validator->errors()
+                ]);
+            }
+            $level = LevelModel::find($id);
+            if ($level) {
+                $level->update($request->all());
+                return response()->json([
+                    'status'  => true,
+                    'message' => 'Data level berhasil diupdate'
+                ]);
+            } else {
+                return response()->json([
+                    'status'  => false,
+                    'message' => 'Data tidak ditemukan'
+                ]);
+            }
+        }
+        return redirect('/level');
+    }
+
+    public function confirm_ajax($id)
+    {
+        $level = LevelModel::find($id);
+        return view('level.confirm_ajax', ['level' => $level]);
+    }
+
+    public function delete_ajax(Request $request, $id)
+    {
+        if ($request->ajax() || $request->wantsJson()) {
+            $level = LevelModel::find($id);
+            if ($level) {
+                $level->delete();
+                return response()->json([
+                    'status'  => true,
+                    'message' => 'Data level berhasil dihapus'
+                ]);
+            } else {
+                return response()->json([
+                    'status'  => false,
+                    'message' => 'Data tidak ditemukan'
+                ]);
+            }
+        }
+        return redirect('/level');
     }
 }

@@ -11,7 +11,8 @@
     <div class="card-header">
         <h3 class="card-title">{{ $page->title }}</h3>
         <div class="card-tools">
-            <a href="{{ url('/user/create') }}" class="btn btn-primary btn-sm">Tambah User</a>
+            <button onclick="modalAction('{{ url('/user/create_ajax') }}')" class="btn btn-sm btn-success mt-1">Tambah Ajax</button>
+            <a href="{{ url('/user/create') }}" class="btn btn-sm btn-primary mt-1">Tambah Biasa</a>
         </div>
     </div>
     <div class="card-body">
@@ -35,17 +36,36 @@
         </div>
 
         <table class="table table-bordered table-striped" id="user-table">
-            <thead><tr><th>No</th><th>Username</th><th>Nama</th><th>Level</th><th>Aksi</th></tr></thead>
+            <thead>
+                <tr>
+                    <th>No</th>
+                    <th>Username</th>
+                    <th>Nama</th>
+                    <th>Level</th>
+                    <th>Aksi</th>
+                </tr>
+            </thead>
             <tbody></tbody>
         </table>
     </div>
 </div>
+
+<!-- Modal untuk AJAX -->
+<div id="myModal" class="modal fade animate shake" tabindex="-1" role="dialog" data-backdrop="static" data-keyboard="false" data-width="75%" aria-hidden="true"></div>
 @endsection
 
 @push('js')
 <script>
-$(function() {
-    var table = $('#user-table').DataTable({
+// Fungsi global untuk memuat modal
+function modalAction(url) {
+    $('#myModal').load(url, function() {
+        $('#myModal').modal('show');
+    });
+}
+
+var dataUser;
+$(document).ready(function() {
+    dataUser = $('#user-table').DataTable({
         processing: true,
         serverSide: true,
         ajax: {
@@ -64,8 +84,9 @@ $(function() {
             { data: 'aksi', orderable: false, searchable: false }
         ]
     });
+
     $('#level_filter').change(function() {
-        table.ajax.reload();
+        dataUser.ajax.reload();
     });
 });
 </script>

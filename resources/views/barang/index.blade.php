@@ -11,12 +11,17 @@
     <div class="card-header">
         <h3 class="card-title">{{ $page->title }}</h3>
         <div class="card-tools">
-            <a href="{{ url('/barang/create') }}" class="btn btn-primary btn-sm">Tambah Barang</a>
+            <button onclick="modalAction('{{ url('/barang/create_ajax') }}')" class="btn btn-sm btn-success mt-1">Tambah Ajax</button>
+            <a href="{{ url('/barang/create') }}" class="btn btn-sm btn-primary mt-1">Tambah Biasa</a>
         </div>
     </div>
     <div class="card-body">
-        @if(session('success')) <div class="alert alert-success">{{ session('success') }}</div> @endif
-        @if(session('error')) <div class="alert alert-danger">{{ session('error') }}</div> @endif
+        @if(session('success'))
+            <div class="alert alert-success">{{ session('success') }}</div>
+        @endif
+        @if(session('error'))
+            <div class="alert alert-danger">{{ session('error') }}</div>
+        @endif
         <table class="table table-bordered table-striped" id="barang-table">
             <thead>
                 <tr>
@@ -34,12 +39,20 @@
         </table>
     </div>
 </div>
+<div id="myModal" class="modal fade animate shake" tabindex="-1" role="dialog" data-backdrop="static" data-keyboard="false" data-width="75%" aria-hidden="true"></div>
 @endsection
 
 @push('js')
 <script>
-$(function() {
-    $('#barang-table').DataTable({
+function modalAction(url) {
+    $('#myModal').load(url, function() {
+        $('#myModal').modal('show');
+    });
+}
+
+var dataBarang;
+$(document).ready(function() {
+    dataBarang = $('#barang-table').DataTable({
         processing: true,
         serverSide: true,
         ajax: {
